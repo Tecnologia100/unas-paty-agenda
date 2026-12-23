@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Uñas Paty — Reserva tu cita en línea</title>
+  <meta name="description" content="Reserva tu cita en Uñas Paty: elige el servicio, el día y la hora que prefieras. Agenda en línea actualizada en tiempo real." />
+  <meta name="theme-color" content="#ad4f69" />
+  <meta property="og:title" content="Uñas Paty — Reserva tu cita en línea" />
+  <meta property="og:description" content="Elige tu servicio, el día y la hora. La disponibilidad se actualiza en tiempo real." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ad4f69'/%3E%3Cpath d='M32 12c7 8 11 15 11 22a11 11 0 1 1-22 0c0-7 4-14 11-22z' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 46v6a5 5 0 0 0 5 5h12a5 5 0 0 0 5-5v-6' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <!-- ========================================================================
+       PANTALLA DE CARGA
+       ======================================================================== -->
+  <div id="loadingScreen" class="gate-screen">
+    <div class="loading-box" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Cargando agenda…</p>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       PANTALLA: FALTA CONFIGURAR SUPABASE (config.js con placeholders)
+       ======================================================================== -->
+  <section id="setupScreen" class="gate-screen" hidden aria-labelledby="setupTitle">
+    <div class="gate-card">
+      <div class="brand gate-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2c2.5 3 4 5.5 4 8a4 4 0 1 1-8 0c0-2.5 1.5-5 4-8z"/>
+            <path d="M8 14v5a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Uñas Paty</h1>
+          <p>Agenda en línea</p>
+        </div>
+      </div>
+
+      <h2 id="setupTitle">Conecta tu agenda con Supabase</h2>
+      <p>Para que las clientas puedan reservar en línea falta completar la configuración inicial (solo se hace una vez):</p>
+      <ol class="setup-steps">
+        <li><strong>Ejecuta el SQL:</strong> en Supabase abre <em>SQL Editor</em>, pega el contenido de <code>supabase/setup.sql</code> (reemplazando antes el correo de la administradora) y pulsa <em>Run</em>.</li>
+        <li><strong>Conecta la página:</strong> abre <code>app/config.js</code> y reemplaza <code>SUPABASE_URL</code> y <code>SUPABASE_ANON_KEY</code> con la URL y la clave pública de tu proyecto (Supabase → Project Settings → API).</li>
+        <li><strong>Recarga esta página.</strong></li>
+      </ol>
+      <p class="gate-note">Los pasos completos (incluido cómo crear tu usuaria y publicar la página) están en <code>README.md</code>.</p>
+      <button class="btn btn-primary w-full" id="setupReloadBtn" type="button">Ya configuré, recargar</button>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       PANTALLA DE ERROR DE CONEXIÓN / CONFIGURACIÓN
+       ======================================================================== -->
+  <section id="errorScreen" class="gate-screen" hidden aria-labelledby="errorTitle">
+    <div class="gate-card">
+      <div class="brand gate-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2c2.5 3 4 5.5 4 8a4 4 0 1 1-8 0c0-2.5 1.5-5 4-8z"/>
+            <path d="M8 14v5a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Uñas Paty</h1>
+          <p>Agenda en línea</p>
+        </div>
+      </div>
+      <h2 id="errorTitle">No se pudo cargar la agenda</h2>
+      <p id="errorMessage"></p>
+      <button class="btn btn-primary w-full" id="errorRetryBtn" type="button">Reintentar</button>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       APLICACIÓN
+       ======================================================================== -->
+  <div id="appShell" hidden>
+
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2c2.5 3 4 5.5 4 8a4 4 0 1 1-8 0c0-2.5 1.5-5 4-8z"/>
+              <path d="M8 14v5a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-5"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1 id="headerStudioName">Uñas Paty</h1>
+            <p id="headerStudioSub">Reserva tu cita en línea</p>
+          </div>
+        </div>
+
+        <!-- Botón visible solo en la página pública -->
+        <button class="btn btn-secondary btn-sm admin-entry-btn" id="publicAdminBtn" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Acceso administración</span>
+        </button>
+
+        <!-- Barra visible solo cuando la administradora inició sesión -->
+        <div class="admin-bar" id="adminBar" hidden>
+          <nav class="nav-tabs" aria-label="Navegación de administración" role="tablist">
+            <button class="tab-btn" data-admin-tab="agendar" type="button" role="tab" aria-selected="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <span>Agendar cita</span>
+            </button>
+            <button class="tab-btn active" data-admin-tab="citas" type="button" role="tab" aria-selected="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span>Citas</span>
+              <span class="tab-badge" id="navActiveCount">0</span>
+            </button>
+            <button class="tab-btn" data-admin-tab="servicios" type="button" role="tab" aria-selected="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>Servicios y horario</span>
+            </button>
+          </nav>
+          <div class="user-box">
+            <span class="user-email" id="adminEmailLabel"></span>
+            <button class="btn btn-secondary btn-sm" id="logoutBtn" type="button">Salir</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+
+      <!-- ====================================================================
+           VISTA: AGENDAR CITA (pública y también usada por la administradora)
+           ==================================================================== -->
+      <section id="view-booking" class="view-section" aria-label="Agendar cita">
+        <div class="public-intro" id="bookingIntro"></div>
+
+        <div class="booking-grid">
+          <!-- Columna izquierda: servicios + calendario -->
+          <div class="stack">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                  1. Elige el servicio
+                </h2>
+                <span class="card-hint">Afecta la duración disponible</span>
+              </div>
+              <div class="services-grid" id="servicesGrid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  2. Selecciona la fecha
+                </h2>
+                <div class="cal-controls">
+                  <button class="icon-btn" id="calPrevBtn" type="button" aria-label="Mes anterior">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                  </button>
+                  <span class="cal-month-label" id="calMonthLabel">Mes Año</span>
+                  <button class="icon-btn" id="calNextBtn" type="button" aria-label="Mes siguiente">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+                  <button class="btn-ghost-sm" id="calTodayBtn" type="button">Hoy</button>
+                </div>
+              </div>
+
+              <div class="cal-weekdays" aria-hidden="true">
+                <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+              </div>
+              <div class="cal-days" id="calDaysGrid"></div>
+              <div class="cal-status" id="calStatus" aria-live="polite"></div>
+
+              <div class="cal-legend">
+                <span class="legend-item"><span class="legend-dot" style="background:var(--avail)"></span>Disponible</span>
+                <span class="legend-item"><span class="legend-dot" style="background:var(--warn)"></span>Pocos cupos (1-3)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:var(--busy)"></span>Lleno</span>
+                <span class="legend-item"><span class="legend-dot" style="background:var(--disabled-text)"></span>No laborable / Pasado</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Columna derecha: horarios + formulario -->
+          <div class="stack">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  3. Horarios disponibles
+                </h2>
+                <div class="filter-pills" role="group" aria-label="Filtrar horarios">
+                  <button class="pill-btn active" data-slot-filter="all" type="button" aria-pressed="true">Todas</button>
+                  <button class="pill-btn" data-slot-filter="available" type="button" aria-pressed="false">Solo disponibles</button>
+                </div>
+              </div>
+
+              <div class="slots-date-banner">
+                <strong id="slotsDateTitle">—</strong>
+                <span id="slotsScheduleInfo" class="slots-schedule-info"></span>
+              </div>
+
+              <div id="slotsContainer"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  4. Datos de la reserva
+                </h2>
+              </div>
+
+              <div class="summary-box" id="liveSummaryBox">
+                <div class="summary-item">
+                  <span>Servicio</span>
+                  <strong id="sumService">—</strong>
+                </div>
+                <div class="summary-item">
+                  <span>Valor y duración</span>
+                  <strong id="sumPriceDur">—</strong>
+                </div>
+                <div class="summary-item">
+                  <span>Fecha</span>
+                  <strong id="sumDate">—</strong>
+                </div>
+                <div class="summary-item">
+                  <span>Horario</span>
+                  <strong id="sumTime">Selecciona una hora</strong>
+                </div>
+              </div>
+
+              <form id="bookingForm" novalidate>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="clientName">Nombre completo *</label>
+                    <input class="form-control" type="text" id="clientName" placeholder="Ej. Camila Rodríguez" autocomplete="name" maxlength="80" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="clientPhone">Teléfono de contacto *</label>
+                    <input class="form-control" type="tel" id="clientPhone" placeholder="Ej. 310 456 7890" autocomplete="tel" inputmode="tel" maxlength="30" required />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="clientNotes">Notas o diseño deseado (opcional)</label>
+                  <textarea class="form-control" id="clientNotes" maxlength="500" placeholder="Ej. Francesa blanca, uñas almendradas, tono nude con brillo..."></textarea>
+                </div>
+
+                <div class="form-alert" id="bookingError" role="alert" hidden></div>
+
+                <button class="btn btn-primary w-full" type="submit" id="submitBookingBtn" disabled>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span id="submitBookingLabel">Confirmar reserva</span>
+                </button>
+                <p class="form-hint privacy-hint">Tus datos solo se usan para gestionar tu cita.</p>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VISTA: ACCESO ADMINISTRACIÓN (LOGIN)
+           ==================================================================== -->
+      <section id="view-admin-login" class="view-section" aria-label="Acceso administración">
+        <div class="login-card">
+          <div class="login-head">
+            <div class="brand-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <div>
+              <h2>Acceso para la administradora</h2>
+              <p>Inicia sesión para ver y gestionar las citas.</p>
+            </div>
+          </div>
+
+          <form id="loginForm" novalidate>
+            <div class="form-group">
+              <label class="form-label" for="loginEmail">Correo electrónico</label>
+              <input class="form-control" type="email" id="loginEmail" name="email" autocomplete="username" placeholder="tucorreo@ejemplo.com" maxlength="120" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="loginPassword">Contraseña</label>
+              <input class="form-control" type="password" id="loginPassword" name="password" autocomplete="current-password" maxlength="120" required />
+            </div>
+            <div class="form-alert" id="loginError" role="alert" hidden></div>
+            <button class="btn btn-primary w-full" type="submit" id="loginSubmitBtn">
+              <span id="loginSubmitLabel">Ingresar</span>
+            </button>
+          </form>
+
+          <button class="link-btn" id="backToPublicBtn" type="button">← Volver a la agenda pública</button>
+          <p class="login-help">Solo la administradora puede entrar aquí. Las clientas reservan desde la página principal.</p>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VISTA: GESTIÓN DE CITAS (ADMINISTRADORA)
+           ==================================================================== -->
+      <section id="view-admin-appointments" class="view-section" aria-label="Gestión de citas">
+        <div class="kpi-grid admin-stats" aria-label="Resumen de la agenda">
+          <div class="kpi-card">
+            <div class="kpi-icon pink" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div>
+              <div class="kpi-label">Próximas citas activas</div>
+              <div class="kpi-value" id="statUpcoming">0</div>
+              <div class="kpi-sub" id="statUpcomingSub">Desde hoy en adelante</div>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon green" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div>
+              <div class="kpi-label">Citas activas de hoy</div>
+              <div class="kpi-value" id="statToday">0</div>
+              <div class="kpi-sub" id="statTodaySub">—</div>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon amber" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <div>
+              <div class="kpi-label">Ingresos estimados próximos</div>
+              <div class="kpi-value" id="statRevenue">$0</div>
+              <div class="kpi-sub">Citas confirmadas y pendientes</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              Gestión de citas
+            </h2>
+            <button class="btn btn-secondary btn-sm" id="refreshApptsBtn" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span id="refreshApptsLabel">Actualizar</span>
+            </button>
+          </div>
+
+          <div class="toolbar toolbar--stack-mobile">
+            <div class="filter-pills" role="group" aria-label="Alcance de la agenda">
+              <button class="pill-btn active" data-appt-scope="upcoming" type="button" aria-pressed="true">Próximas</button>
+              <button class="pill-btn" data-appt-scope="today" type="button" aria-pressed="false">Hoy</button>
+              <button class="pill-btn" data-appt-scope="all" type="button" aria-pressed="false">Todas</button>
+            </div>
+
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input class="form-control" type="search" id="apptSearchInput" placeholder="Buscar nombre, teléfono o código…" aria-label="Buscar citas" maxlength="80" />
+            </div>
+
+            <div class="toolbar-filters">
+              <div class="date-filter">
+                <label for="apptStatusFilter">Estado:</label>
+                <select class="status-select" id="apptStatusFilter">
+                  <option value="Todas">Todas</option>
+                  <option value="Confirmada">Confirmada</option>
+                  <option value="Pendiente">Pendiente</option>
+                  <option value="Completada">Completada</option>
+                  <option value="Cancelada">Cancelada</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="appointments-list" id="appointmentsList"></div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VISTA: SERVICIOS Y HORARIO (ADMINISTRADORA)
+           ==================================================================== -->
+      <section id="view-admin-settings" class="view-section" aria-label="Servicios y horario">
+        <div class="config-grid">
+          <!-- Configuración del estudio y horarios -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Estudio y horario laboral
+              </h2>
+            </div>
+
+            <form id="settingsForm" novalidate>
+              <div class="form-group">
+                <label class="form-label" for="cfgStudioName">Nombre del estudio / manicurista</label>
+                <input class="form-control" type="text" id="cfgStudioName" maxlength="80" required />
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="cfgOpenTime">Hora de apertura</label>
+                  <input class="form-control" type="time" id="cfgOpenTime" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cfgCloseTime">Hora de cierre</label>
+                  <input class="form-control" type="time" id="cfgCloseTime" required />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="cfgSlotStep">Intervalo de franjas horarias</label>
+                <select class="form-control" id="cfgSlotStep">
+                  <option value="30">Cada 30 minutos</option>
+                  <option value="60">Cada 60 minutos</option>
+                </select>
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="cfgLunchEnabled" />
+                <span>Habilitar pausa de almuerzo</span>
+              </label>
+
+              <div class="form-row" id="lunchTimesRow">
+                <div class="form-group">
+                  <label class="form-label" for="cfgLunchStart">Inicio almuerzo</label>
+                  <input class="form-control" type="time" id="cfgLunchStart" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cfgLunchEnd">Fin almuerzo</label>
+                  <input class="form-control" type="time" id="cfgLunchEnd" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" id="cfgDaysLabel">Días laborables</label>
+                <div class="days-toggle" id="cfgDaysToggle" role="group" aria-labelledby="cfgDaysLabel"></div>
+              </div>
+
+              <button class="btn btn-primary w-full" id="saveSettingsBtn" type="submit">Guardar configuración</button>
+            </form>
+          </div>
+
+          <!-- Catálogo de servicios + consejos -->
+          <div class="stack">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                  Catálogo de servicios
+                </h2>
+              </div>
+
+              <form id="serviceAdminForm" novalidate>
+                <input type="hidden" id="editServiceId" />
+                <div class="form-group">
+                  <label class="form-label" for="srvName">Nombre del servicio</label>
+                  <input class="form-control" type="text" id="srvName" placeholder="Ej. Semipermanente con diseño" maxlength="80" required />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="srvDuration">Duración (minutos)</label>
+                    <input class="form-control" type="number" id="srvDuration" min="15" max="300" step="15" value="60" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="srvPrice">Precio (COP)</label>
+                    <input class="form-control" type="number" id="srvPrice" min="0" step="1000" value="45000" required />
+                  </div>
+                </div>
+                <div class="service-form-actions">
+                  <button class="btn btn-primary" type="submit" id="saveServiceBtn">Agregar servicio</button>
+                  <button class="btn btn-secondary" type="button" id="cancelEditServiceBtn" hidden>Cancelar</button>
+                </div>
+              </form>
+
+              <div class="service-admin-list" id="serviceAdminList"></div>
+            </div>
+
+            <div class="card info-card">
+              <div class="card-header">
+                <h2 class="card-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  Consejos
+                </h2>
+              </div>
+              <ul class="tips-list">
+                <li>Los cambios de horario, servicios y nombre se aplican al instante en la página pública.</li>
+                <li>Las citas canceladas liberan el horario automáticamente para que otra clienta pueda reservar.</li>
+                <li>Si eliminas un servicio, las citas ya agendadas se conservan con su nombre, duración y precio.</li>
+                <li>Las clientas solo ven los horarios ocupados; nunca ven nombres, teléfonos ni notas de otras clientas.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <span>© <span id="footerYear"></span> <span id="footerStudioName">Uñas Paty</span> · Agenda en línea</span>
+    </footer>
+  </div>
+
+  <!-- ========================================================================
+       MODAL DE CONFIRMACIÓN DE RESERVA
+       ======================================================================== -->
+  <div class="modal-backdrop" id="bookingSuccessModal" role="dialog" aria-modal="true" aria-labelledby="successModalTitle" aria-describedby="successModalBody">
+    <div class="modal-card" tabindex="-1">
+      <div class="modal-header">
+        <h3 class="modal-title modal-title--success" id="successModalTitle">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          ¡Cita reservada!
+        </h3>
+        <button class="icon-btn" id="closeSuccessModalBtn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="successModalBody" class="success-body"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary btn-sm" id="modalCopyBtn" type="button">Copiar detalles</button>
+        <button class="btn btn-primary btn-sm" id="modalDoneBtn" type="button" data-autofocus>Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL DE EDICIÓN / REPROGRAMACIÓN DE CITA (ADMINISTRADORA)
+       ======================================================================== -->
+  <div class="modal-backdrop" id="editApptModal" role="dialog" aria-modal="true" aria-labelledby="editApptTitle">
+    <div class="modal-card modal-card--wide" tabindex="-1">
+      <div class="modal-header">
+        <h3 class="modal-title" id="editApptTitle">Editar cita</h3>
+        <button class="icon-btn" id="editApptCloseBtn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="summary-box" id="editApptServiceInfo"></div>
+
+      <form id="editApptForm" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="editApptName">Nombre de la clienta *</label>
+            <input class="form-control" type="text" id="editApptName" autocomplete="off" maxlength="80" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editApptPhone">Teléfono de contacto *</label>
+            <input class="form-control" type="tel" id="editApptPhone" inputmode="tel" autocomplete="off" maxlength="30" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="editApptDate">Fecha</label>
+            <input class="form-control" type="date" id="editApptDate" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editApptTime">Horario</label>
+            <select class="form-control" id="editApptTime" required></select>
+          </div>
+        </div>
+        <p class="form-hint" id="editApptTimeInfo"></p>
+        <div class="form-group edit-notes-group">
+          <label class="form-label" for="editApptNotes">Notas o diseño deseado (opcional)</label>
+          <textarea class="form-control" id="editApptNotes" maxlength="500"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary btn-sm" id="editApptCancelBtn" type="button">Cancelar</button>
+          <button class="btn btn-primary btn-sm" id="editApptSaveBtn" type="submit">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL GENÉRICO DE CONFIRMACIÓN
+       ======================================================================== -->
+  <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalMessage">
+    <div class="modal-card" tabindex="-1">
+      <div class="modal-header">
+        <h3 class="modal-title" id="confirmModalTitle">Confirmar acción</h3>
+        <button class="icon-btn" id="confirmCloseBtn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <p id="confirmModalMessage" class="confirm-message"></p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary btn-sm" id="confirmCancelBtn" type="button" data-autofocus>Cancelar</button>
+        <button class="btn btn-danger btn-sm" id="confirmOkBtn" type="button">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de notificaciones -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
